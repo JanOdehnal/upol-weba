@@ -1,4 +1,4 @@
-<table class="table table-striped">
+<table class="table table-striped" id="user-table">
     <tr>
         <th>ID</th>
         <th>Name</th>
@@ -22,9 +22,10 @@
         <td><?php echo htmlspecialchars($user['description']); ?></td>
         <td>
         <?php if ($user['id'] == $_SESSION['user_id']): ?>
-            <a href="users/modify?id=<?php echo $user['id']; ?>">Edit</a>
+            <a href="/users/modify?id=<?php echo $user['id']; ?>">Edit</a>
         <?php elseif ($_SESSION['user_role'] === 'teacher'): ?>
-            <a href="users/modify?id=<?php echo $user['id']; ?>">Edit</a> | <a href="users/delete?id=<?php echo $user['id']; ?>">Delete</a>
+            <a href="/users/modify?id=<?php echo $user['id']; ?>">Edit</a> |
+            <a class="delete-user-link" href="/users/delete?id=<?php echo $user['id']; ?>">Delete</a>
         <?php endif; ?>
         </td>
     </tr>

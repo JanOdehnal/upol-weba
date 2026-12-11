@@ -53,6 +53,9 @@
   <div class="container-fluid">
     <div class="row">
       <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 pt-3 pb-3">
+        <div id="info-container" class="position-fixed top-0 end-0 p-3" style="z-index: 1055; visibility: hidden;">
+
+        </div>
 
 
 

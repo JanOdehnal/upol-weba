@@ -48,12 +48,13 @@ class UserModel extends BaseModel {
 
     public function deleteUser($id) {
         $stmt = $this->pdo->prepare("DELETE FROM users WHERE id = ?");
-        return $stmt->execute([$id]);
+        $stmt->execute([$id]);
+        return $stmt->rowCount() > 0;
     }
 
     public function createUser($name, $surname, $email, $password, $role, $phone_number = null, $class = null, $description = null) {
         $stmt = $this->pdo->prepare("INSERT INTO users (jmeno, surname, email, password, role, phone_number, class, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-        return $stmt->execute([
+        $created = $stmt->execute([
             $name,
             $surname,
             $email,
@@ -63,6 +64,8 @@ class UserModel extends BaseModel {
             $class ?? '',
             $description ?? ''
         ]);
+
+        return $created ? $this->pdo->lastInsertId() : false;
     }
 
     public function updateUser($id, $name, $surname, $email, $password, $role, $phone_number = null, $class = null, $description = null) {
@@ -80,7 +83,6 @@ class UserModel extends BaseModel {
                 $id
             ]);
         } else {
-            // Pokud heslo není poskytnuto, aktualizujeme bez něj
             $stmt = $this->pdo->prepare("UPDATE users SET jmeno = ?, surname = ?, email = ?, role = ?, phone_number = ?, class = ?, description = ? WHERE id = ?");
             return $stmt->execute([
                 $name,

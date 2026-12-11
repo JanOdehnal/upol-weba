@@ -15,58 +15,121 @@ class UserController extends BaseController {
     }
 
     public function deleteUser() {
-        $this->checkSession();
-        $userId = $_GET['id'] ?? null;
-
-        if ($userId) {
-            $deleted = $this->userModel->deleteUser($userId);
-            if ($deleted) {
-                //$this->renderView('pages/users', ['users' => $this->userModel->getAllUsers(), 'page' => 'users']);
-                header('Location: /users');
-                exit;
-            } else {
-                $this->renderView('pages/error', ['message' => 'Nepodařilo se smazat uživatele.']);
+        $acceptsJson = str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json');
+        if (!isset($_SESSION['user_id'])) {
+            if ($acceptsJson) {
+                $this->jsonResponse(['success' => false, 'message' => 'You must be logged in.'], 401);
             }
-        } else {
-            $this->renderView('pages/error', ['message' => 'Neplatné ID uživatele.']);
+            header('Location: /login');
+            exit;
         }
+
+        $userId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
+
+        if (!$userId) {
+            if (!$acceptsJson) {
+                header('Location: /users?error=invalid_user_id');
+                exit;
+            }
+            $this->jsonResponse(['success' => false, 'message' => 'Invalid user ID.'], 400);
+        }
+
+        try {
+            $deleted = $this->userModel->deleteUser($userId);
+        } catch (PDOException $exception) {
+            error_log('Failed to delete user: ' . $exception->getMessage());
+            if (!$acceptsJson) {
+                header('Location: /users?error=delete_failed');
+                exit;
+            }
+            $this->jsonResponse(['success' => false, 'message' => 'Failed to delete user.'], 500);
+        }
+
+        if (!$deleted) {
+            if (!$acceptsJson) {
+                header('Location: /users?error=delete_failed');
+                exit;
+            }
+            $this->jsonResponse(['success' => false, 'message' => 'User not found or could not be deleted.'], 404);
+        }
+
+        if (!$acceptsJson) {
+            header('Location: /users?deleted=1');
+            exit;
+        }
+
+        $this->jsonResponse([
+            'success' => true,
+            'message' => 'User deleted successfully.'
+        ]);
     }
 
     public function createUser() {
-        $this->checkSession();
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $name = $_POST['jmeno'] ?? '';
-            $surname = $_POST['surname'] ?? '';
-            $email = $_POST['email'] ?? '';
-            $password = $_POST['password'] ?? '';
-            $role = $_POST['role'] ?? '';
-            $phone_number = $_POST['phone_number'] ?? '';
-            $class = $_POST['class'] ?? '';
-            $description = $_POST['description'] ?? '';
-
-            if ($name !== '' && $surname !== '' && $email !== '' && $password !== '' && $role !== '') {
-                $created = $this->userModel->createUser(
-                    $name,
-                    $surname,
-                    $email,
-                    $password,
-                    $role,
-                    $phone_number,
-                    $class,
-                    $description
-                );
-                if ($created) {
-                    header('Location: /users');
-                    exit;
-                } else {
-                    $this->renderView('pages/error', ['message' => 'Nepodařilo se vytvořit uživatele.']);
-                }
-            } else {
-                $this->renderView('pages/error', ['message' => 'Vyplňte všechna povinná pole.']);
-            }
-        } else {
-            $this->renderView('pages/create_user', ['page' => 'create_user']);
+        if (!isset($_SESSION['user_id'])) {
+            $this->jsonResponse(['success' => false, 'message' => 'You must be logged in.'], 401);
         }
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /users');
+            exit;
+        }
+
+        $name = trim($_POST['jmeno'] ?? '');
+        $surname = trim($_POST['surname'] ?? '');
+        $email = trim($_POST['email'] ?? '');
+        $password = $_POST['password'] ?? '';
+        $role = $_POST['role'] ?? '';
+        $phoneNumber = trim($_POST['phone_number'] ?? '');
+        $class = trim($_POST['class'] ?? '');
+        $description = trim($_POST['description'] ?? '');
+
+        if (
+            $name === ''
+            || $surname === ''
+            || $email === ''
+        ) {
+            $this->jsonResponse([
+                'success' => false,
+                'message' => 'Please provide valid values for all required fields.'
+            ], 400);
+        }
+
+        try {
+            $created = $this->userModel->createUser(
+                $name,
+                $surname,
+                $email,
+                $password,
+                $role,
+                $phoneNumber,
+                $class,
+                $description
+            );
+        } catch (PDOException $exception) {
+            error_log('Failed to create user: ' . $exception->getMessage());
+            $this->jsonResponse([
+                'success' => false,
+                'message' => 'Failed to create user. The email may already be in use.' . $exception->getMessage()
+            ], 500);
+        }
+
+        if (!$created) {
+            $this->jsonResponse(['success' => false, 'message' => 'Failed to create user.'], 500);
+        }
+
+        $this->jsonResponse([
+            'success' => true,
+            'user_id' => $created,
+            'message' => 'User created successfully.'
+        ], 201);
+    }
+
+    private function jsonResponse(array $data, int $status = 200): void
+    {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode($data, JSON_UNESCAPED_UNICODE);
+        exit;
     }
 
     public function modifyUser()
@@ -85,7 +148,7 @@ class UserController extends BaseController {
             !$userId
             || $name === ''
             || $surname === ''
-            || !filter_var($email, FILTER_VALIDATE_EMAIL)
+            || $email === ''
             || !in_array($role, ['student', 'teacher'], true)
         ) {
             http_response_code(400);

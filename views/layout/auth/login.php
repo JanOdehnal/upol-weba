@@ -15,7 +15,7 @@
             <input type="password" class="form-control" id="password" name="password">
         </div>
         <div class="col-12">
-            <button type="submit" class="btn btn-primary">Sign in</button>
+            <button id="login-button" type="submit" class="btn btn-primary">Sign in</button>
         </div>
     </form>
 </section>

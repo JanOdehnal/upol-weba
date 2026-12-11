@@ -85,6 +85,7 @@ switch ($url) {
             $controller->modifyPage();
         }
         break;
+
     case '/dashboard':
         $controller = new UserController($pdo);
         $controller->dashboard();
@@ -92,7 +93,7 @@ switch ($url) {
 
     default:
         $controller = new PageController($pdo);
-        $controller->openPage('pages/not_found');
+        $controller->openPage('/pages/not_found');
         break;
 }
 
